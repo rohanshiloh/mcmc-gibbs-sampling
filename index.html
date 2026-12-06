@@ -346,22 +346,23 @@ mjx-container svg{max-width:100%}
 
   <h3 id="i-derive"><span class="n">3</span>Deriving One: the Recipe</h3>
   <p><span class="mnote"><b>Kernel.</b> The part of a density that depends on the variable, with the constants removed. \(\exp(-\tfrac{(x-m)^2}{2v})\) is the normal kernel; \(x^{-a-1}e^{-b/x}\) the inverse-gamma's. Recognising kernels is most of the skill.</span>Four steps, the same every time. Take Lab A2: returns \(y_1..y_n \sim N(\mu,\sigma^2)\), prior \(p(\mu,\sigma^2)\propto 1/\sigma^2\) — Chapter One's flat prior on μ and log σ.</p>
+  <style>
+.ka{color:var(--s0)}.kb{color:var(--sig)}.kx{color:var(--muted)}
+mjx-container .ka{color:var(--s0)}mjx-container .kb{color:var(--sig)}mjx-container .kx{color:var(--muted);opacity:.75}
+.steps .eq{margin:6px 0 10px}
+</style>
   <ol class="steps">
-    <li><b>Write the joint, up to a constant.</b>
-      <div class="eq" style="text-align:center">\[ p(\mu,\sigma^2\mid y) \;\propto\; (\sigma^2)^{-n/2-1}\exp\!\Big(-\frac{1}{2\sigma^2}\sum_t (y_t-\mu)^2\Big) \]</div></li>
-    <li><b>For μ, drop what does not contain μ.</b> The factor
-      <div class="eq" style="text-align:center">\[ (\sigma^2)^{-n/2-1} \]</div>
-      goes. Expand the sum,
-      <div class="eq" style="text-align:center">\[ \sum_t (y_t-\mu)^2 \;=\; n(\mu-\bar y)^2 \;+\; \sum_t (y_t-\bar y)^2 \]</div>
-      and the second term goes too.</li>
-    <li><b>Recognise the kernel.</b> What is left,
-      <div class="eq" style="text-align:center">\[ \exp\!\Big(-\frac{n}{2\sigma^2}(\mu-\bar y)^2\Big) \]</div>
-      is a normal in μ:
-      <div class="eq" style="text-align:center">\[ \mu \mid \sigma^2, y \;\sim\; N\big(\bar y,\ \sigma^2/n\big) \]</div></li>
-    <li><b>Repeat for σ².</b> Nothing drops this time except constants:
-      <div class="eq" style="text-align:center">\[ (\sigma^2)^{-n/2-1}\exp\!\big(-S/\sigma^2\big), \qquad S = \tfrac12\sum_t (y_t-\mu)^2 \]</div>
-      is the inverse-gamma kernel:
-      <div class="eq" style="text-align:center">\[ \sigma^2 \mid \mu, y \;\sim\; \mathrm{IG}\big(n/2,\ S\big) \]</div></li>
+    <li><b>Write the joint, up to a constant.</b> The <span class="kx">grey factor</span> has no μ in it; μ lives only in the <span class="ka">blue sum</span>.
+      <div class="eq" style="text-align:center">\[ p(\mu,\sigma^2\mid y) \;\propto\; \class{kx}{(\sigma^2)^{-n/2-1}}\,\exp\!\Big(-\frac{1}{2\sigma^2}\,\class{ka}{\sum_t (y_t-\mu)^2}\Big) \]</div></li>
+    <li><b>For μ, drop what does not contain μ.</b> The <span class="kx">grey factor</span> goes. Expand the <span class="ka">blue sum</span> into a part with μ and a <span class="kx">part without</span>:
+      <div class="eq" style="text-align:center">\[ \class{ka}{\sum_t (y_t-\mu)^2} \;=\; \class{ka}{n(\mu-\bar y)^2} \;+\; \class{kx}{\sum_t (y_t-\bar y)^2} \]</div>
+      The <span class="kx">grey term</span> goes too.</li>
+    <li><b>Recognise the kernel.</b> What is left is the shape of a normal curve in μ, with its <span class="ka">mean</span> and <span class="kb">variance</span> readable off it:
+      <div class="eq" style="text-align:center">\[ \exp\!\Big(-\frac{(\mu-\class{ka}{\bar y})^2}{2\,\class{kb}{\sigma^2/n}}\Big) \quad\Longrightarrow\quad \mu \mid \sigma^2, y \;\sim\; N\big(\class{ka}{\bar y},\ \class{kb}{\sigma^2/n}\big) \]</div></li>
+    <li><b>Repeat for σ².</b> Now nothing drops except constants. The power of σ² gives the <span class="ka">shape</span>, the numerator of the exponent the <span class="kb">scale</span>:
+      <div class="eq" style="text-align:center">\[ (\sigma^2)^{-\class{ka}{n/2}-1}\,\exp\!\big(-\class{kb}{S}/\sigma^2\big), \qquad \class{kb}{S} = \tfrac12\sum_t (y_t-\mu)^2 \]</div>
+      which is the inverse-gamma kernel:
+      <div class="eq" style="text-align:center">\[ \sigma^2 \mid \mu, y \;\sim\; \mathrm{IG}\big(\class{ka}{n/2},\ \class{kb}{S}\big) \]</div></li>
   </ol>
   <p>Two lines of q, <code>.nm.step</code>, and nothing to tune. The marginal posterior here is known in closed form too, which is why A2 can check every digit.</p>
 
@@ -1512,7 +1513,7 @@ q).mc.qt[.05 .5 .95] (1000_c`draws)[;2]          / the minute it changed, with a
 <a class="totop" href="#contents">↑ Contents</a>
 
 <script>
-window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},options:{skipHtmlTags:['script','style','textarea','pre','code']},svg:{fontCache:'global'}};
+window.MathJax={loader:{load:['[tex]/html']},tex:{packages:{'[+]':['html']},inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},options:{skipHtmlTags:['script','style','textarea','pre','code']},svg:{fontCache:'global'}};
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js" defer></script>
 <script>
