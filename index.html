@@ -347,10 +347,21 @@ mjx-container svg{max-width:100%}
   <h3 id="i-derive"><span class="n">3</span>Deriving One: the Recipe</h3>
   <p><span class="mnote"><b>Kernel.</b> The part of a density that depends on the variable, with the constants removed. \(\exp(-\tfrac{(x-m)^2}{2v})\) is the normal kernel; \(x^{-a-1}e^{-b/x}\) the inverse-gamma's. Recognising kernels is most of the skill.</span>Four steps, the same every time. Take Lab A2: returns \(y_1..y_n \sim N(\mu,\sigma^2)\), prior \(p(\mu,\sigma^2)\propto 1/\sigma^2\) — Chapter One's flat prior on μ and log σ.</p>
   <ol class="steps">
-    <li><b>Write the joint, up to a constant.</b> \(p(\mu,\sigma^2\mid y) \propto (\sigma^2)^{-n/2-1}\exp\!\big(-\tfrac{1}{2\sigma^2}\sum_t (y_t-\mu)^2\big)\).</li>
-    <li><b>For μ, drop what does not contain μ.</b> \((\sigma^2)^{-n/2-1}\) goes. Expand \(\sum (y_t-\mu)^2 = n(\mu-\bar y)^2 + \sum(y_t-\bar y)^2\); the second term goes too.</li>
-    <li><b>Recognise the kernel.</b> \(\exp(-\tfrac{n}{2\sigma^2}(\mu-\bar y)^2)\) is a normal in μ: \(\mu \mid \sigma^2, y \sim N(\bar y,\ \sigma^2/n)\).</li>
-    <li><b>Repeat for σ².</b> Nothing drops this time except constants: \((\sigma^2)^{-n/2-1}\exp(-S/\sigma^2)\) with \(S = \tfrac12\sum(y_t-\mu)^2\) is the inverse-gamma kernel: \(\sigma^2\mid\mu,y \sim \mathrm{IG}(n/2,\ S)\).</li>
+    <li><b>Write the joint, up to a constant.</b>
+      <div class="eq" style="text-align:center">\[ p(\mu,\sigma^2\mid y) \;\propto\; (\sigma^2)^{-n/2-1}\exp\!\Big(-\frac{1}{2\sigma^2}\sum_t (y_t-\mu)^2\Big) \]</div></li>
+    <li><b>For μ, drop what does not contain μ.</b> The factor
+      <div class="eq" style="text-align:center">\[ (\sigma^2)^{-n/2-1} \]</div>
+      goes. Expand the sum,
+      <div class="eq" style="text-align:center">\[ \sum_t (y_t-\mu)^2 \;=\; n(\mu-\bar y)^2 \;+\; \sum_t (y_t-\bar y)^2 \]</div>
+      and the second term goes too.</li>
+    <li><b>Recognise the kernel.</b> What is left,
+      <div class="eq" style="text-align:center">\[ \exp\!\Big(-\frac{n}{2\sigma^2}(\mu-\bar y)^2\Big) \]</div>
+      is a normal in μ:
+      <div class="eq" style="text-align:center">\[ \mu \mid \sigma^2, y \;\sim\; N\big(\bar y,\ \sigma^2/n\big) \]</div></li>
+    <li><b>Repeat for σ².</b> Nothing drops this time except constants:
+      <div class="eq" style="text-align:center">\[ (\sigma^2)^{-n/2-1}\exp\!\big(-S/\sigma^2\big), \qquad S = \tfrac12\sum_t (y_t-\mu)^2 \]</div>
+      is the inverse-gamma kernel:
+      <div class="eq" style="text-align:center">\[ \sigma^2 \mid \mu, y \;\sim\; \mathrm{IG}\big(n/2,\ S\big) \]</div></li>
   </ol>
   <p>Two lines of q, <code>.nm.step</code>, and nothing to tune. The marginal posterior here is known in closed form too, which is why A2 can check every digit.</p>
 
