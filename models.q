@@ -195,3 +195,74 @@ if[not `gb in key `; system"l gibbs.q"];                                      / 
 .cp.exact:{[N;a0;b0] T:count N; S:sums N; ST:last S; k:1+til T-1; Sk:S k-1;
   lw:{[a0;b0;s;t] (.mc.lgam a0+s)-(a0+s)*log b0+t}[a0;b0]'[Sk;k]+{[a0;b0;s;t] (.mc.lgam a0+s)-(a0+s)*log b0+t}[a0;b0]'[ST-Sk;T-k];
   p:exp lw-max lw; ([] tau:k; p:p%sum p)}
+
+/ ======================= D · TCA: Anatomy of a Fill's numbers, by Gibbs =======================
+/ Inputs have the shape of Anatomy of a Fill's outputs: arrival slipBps per parent (+ = favourable),
+/ markouts in bps per fill and horizon, and fills of child limit orders by venue.
+
+/ ── D1 · arrival slippage by algo: Student-t fills by augmentation, algos pooled ─────────────
+/ y_i ~ N(μ_g(i), σ²/λ_i), λ_i ~ Gamma(ν/2, rate ν/2); μ_k ~ N(μ0, τ²); μ0 flat; τ² ~ IG(2, 4) (τ ≈ 2 bps); ν−2 ~ Exp(0.1).
+/ μ_k | · : normal, precision Σ_k λ_i/σ² + 1/τ²     μ0 | μ, τ² : N(mean μ, τ²/K)     τ² | μ, μ0 : IG(2 + K/2, 4 + Σ(μ_k−μ0)²/2)
+/ σ² | · : IG(n/2, Σλe²/2)     λ_i | · : Gamma((ν+1)/2, rate (ν + e_i²/σ²)/2)     ν | λ : one Metropolis step, as B1
+.sim.slip:{[]
+  a:`VWAP`TWAP`POV`IS; n:400 200 60 10; mu:-3 -4 -6 -1f;
+  g:raze n#'til count a;
+  ([] parentOrderID:til count g; algo:a g; slipBps:mu[g]+15*.sim.tn[count g;3])}
+.sl.step:{[g;y;K;sc;s]
+  n:count y; lam:s`lam; s2:s`s2; t2:s`t2; v:s`v;
+  P:(@[K#0f;g;+;lam]%s2)+1%t2;                                     / each algo's precision: its parents' weights
+  mu:((((@[K#0f;g;+;lam*y])%s2)+s[`m0]%t2)%P)+(sqrt 1%P)*.mc.nrm K;
+  m0:(avg mu)+(sqrt t2%K)*first .mc.nrm 1;
+  d:mu-m0; t2:.gb.ig[2+.5*K;4+.5*d wsum d];
+  e:y-mu g; s2:.gb.ig[.5*n;.5*lam wsum e*e];
+  lam:.gb.gam[n;.5*v+1]%.5*v+(e*e)%s2;
+  u:log v-2; up:u+sc*first .mc.nrm 1; vp:2+exp up;
+  ok:(log 1-first 1?1f)<(.tr.lnu[lam;vp]+up)-.tr.lnu[lam;v]+u;
+  `mu`m0`t2`s2`lam`v`acc!(mu;m0;t2;s2;lam;$[ok;vp;v];s[`acc]+ok)}
+.sl.init:{[g;y;K] `mu`m0`t2`s2`lam`v`acc!(K#avg y;avg y;4f;var y;(count y)#1f;5f;0)}
+.sl.f:{(x`m0),(sqrt x`t2),(sqrt x`s2),(x`v),x`mu}                 / μ0, τ, σ, ν, μ_1 … μ_K
+/ per algo: parents, raw mean, posterior mean and 90% band of μ_k, P(this algo is the cheapest)
+.sl.byAlgo:{[t;a;D] K:count a; M:D[;4+til K];
+  raw:exec avg slipBps by algo from t;
+  ([] algo:a; n:(count each group t`algo) a; raw:raw a; post:avg M;
+      q05:.mc.qt[.05] each flip M; q95:.mc.qt[.95] each flip M; pBest:avg each flip M=max each M)}
+
+/ ── D2 · markouts by symbol and horizon, every conditional exact ─────────────────
+/ ȳ_s ~ N(θ_s, se_s²); θ_s ~ N(μ, τ²); μ flat; uniform prior on τ, so p(τ²) ∝ τ⁻¹.
+/ θ_s | · : normal, precision 1/se_s² + 1/τ²     μ | θ, τ² : N(mean θ, τ²/S)     τ² | θ, μ : IG((S−1)/2, Σ(θ_s−μ)²/2)
+.sim.marks:{[]
+  S:`AAPL`MSFT`AMZN`NVDA`META`GOOG`JPM`XOM`KO`F`SIRI`GME; n:3000 2500 1500 1200 800 600 300 150 60 25 10 4;
+  g:raze n#'til count S; u:.mc.nrm count S;
+  H:0D00:00:01 0D00:00:10 0D00:01:00; b:-0.8 -2 -3.5; t:0.6 1.2 2.5; e:4 9 18f;
+  raze {[S;g;u;h;b;t;e] ([] sym:S g; horizon:(count g)#h; bps:b+(t*u g)+e*.mc.nrm count g)}[S;g;u]'[H;b;t;e]}
+.mark.agg:{[m] 0!select n:count i, ybar:avg bps, se:(dev bps)%sqrt count i by horizon, sym from m}
+.mk.step:{[y;se;s] S:count y; t2:s`t2;
+  P:(1%se*se)+1%t2; th:(((y%se*se)+s[`mu]%t2)%P)+(sqrt 1%P)*.mc.nrm S;
+  mu:(avg th)+(sqrt t2%S)*first .mc.nrm 1;
+  d:th-mu; `th`mu`t2!(th;mu;.gb.ig[.5*S-1;.5*d wsum d])}
+
+/ ── D3 · fill probability by venue: C2's probit, venues pooled ─────────────────
+/ z_i ~ N(α_v(i) + x_iβ, 1), filled ⇔ z_i > 0; x = (ticks; log queue; imbalance); α_v ~ N(α0, τ²); α0, β flat; uniform on τ.
+/ z | · : truncated normals     β | z, α : N((X'X)⁻¹X'(z − α_v), (X'X)⁻¹)     α_v | · : normal, precision n_v + 1/τ²
+/ α0 | α, τ² : N(mean α, τ²/J)     τ² | α, α0 : IG((J−1)/2, Σ(α_v−α0)²/2)
+.sim.vfill:{[]
+  V:`ARCA`BATS`EDGX`IEX`MEMX`LTSE`DARK1`DARK2; n:2500 1200 600 300 120 50 20 8;
+  a:0.9+0.1 -0.2 0.25 -0.35 0.3 0 -0.5 0.4;
+  g:raze n#'til count V; N:count g;
+  X:flip (`float$N?6;2+0.7*.mc.nrm N;-1+2*N?1f);
+  `V`g`X`y`alpha!(V;g;X;0<(a g)+(X mmu -0.45 -0.35 0.6)+.mc.nrm N;a)}
+/ centre:1b subtracts each covariate's mean, so α_v is a venue's level at the average order rather than at
+/ x = 0 (an order at the touch with one lot queued): without it α_v and β trade off, and both mix slowly.
+.vf.suff:{[X;centre] m:$[centre;avg X;(count first X)#0f]; X:X-\:m; Ai:inv flip[X] mmu X;
+  `X`P`L`m!(X;Ai mmu flip X;.mc.chol Ai;m)}
+.vf.step:{[S;g;y;J;s] a:s`a; t2:s`t2;
+  m:(a g)+S[`X] mmu s`b; w:where y; v:where not y;
+  z:(count y)#0f; z[w]:.gb.tnl[m w;(count w)#0f]; z[v]:.gb.tnu[m v;(count v)#0f];
+  b:.gb.mvn[S[`P] mmu z-a g;S`L];
+  r:z-S[`X] mmu b; P:(@[J#0f;g;+;1f])+1%t2;
+  a:(((@[J#0f;g;+;r])+s[`a0]%t2)%P)+(sqrt 1%P)*.mc.nrm J;
+  a0:(avg a)+(sqrt t2%J)*first .mc.nrm 1;
+  d:a-a0; `a`b`a0`t2!(a;b;a0;.gb.ig[.5*J-1;.5*d wsum d])}
+.vf.f:{(x`a0),(sqrt x`t2),(x`b),x`a}                               / α0, τ, β (3), α_1 … α_J
+/ P(fill at the touch) for each venue and draw: queue lq, balanced book, Φ(α_v + β·(x − m)), x = (0; lq; 0)
+.vf.touch:{[S;D;J;lq] x:(0f;lq;0f)-S`m; {[x;J;r] .gb.ncdf (r 5+til J)+x wsum r 2 3 4}[x;J] each D}

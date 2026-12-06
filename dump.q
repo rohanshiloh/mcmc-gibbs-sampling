@@ -3,7 +3,7 @@
 / It loads mcmc.q, gibbs.q and models.q itself if they are not loaded yet, and writes into the
 / directory q was started in, wherever the repo lives.
 / Each query is trapped, so one failure prints its error and the rest still run.
-/ Every lab from A1 to C3 runs on the same seed, so two runs write the same file.
+/ Every lab from A1 to D3 runs on the same seed, so two runs write the same file.
 / A few minutes, most of it Labs B2 and B3 (stochastic volatility: 1,500 latent volatilities a sweep).
 / Names made here start with dmp, so nothing of the labs' own is overwritten.
 / chainDump[] then writes the chains and diagnostics behind the charts to bench/*.csv;
@@ -11,7 +11,7 @@
 
 if[not `mc in key `; system"l mcmc.q"];
 if[not `gb in key `; system"l gibbs.q"];
-if[not all `bv`nm`reg`tr`svm`ksc`roll`pb`cp in key `; system"l models.q"];
+if[not all `bv`nm`reg`tr`svm`ksc`roll`pb`cp`sl`mk`vf in key `; system"l models.q"];
 
 DMPDIR:raze system"cd";                          / write beside the files: start q in the repo root
 if[not `gibbs.q in key hsym `$DMPDIR; -1"dump: ",DMPDIR," has no gibbs.q: start q in the repo root"];
@@ -108,7 +108,31 @@ gibbsQueries:(
   "dmpDc:1000_dmpCp`draws; .gb.summ[`lambda1`lambda2`tau;dmpDc]";
   "dmpEx:.cp.exact[dmpNc;1f;0.02]; dmpTauG:@[(count dmpEx)#0f;(`long$dmpDc[;2])-1;+;1%count dmpDc]";
   "`modeGibbs`modeExact`pTau225to237Gibbs`pTau225to237Exact`tvDistance!(1+dmpTauG?max dmpTauG;dmpEx[`tau] dmpEx[`p]?max dmpEx`p;sum dmpTauG 224+til 13;sum dmpEx[`p] 224+til 13;.5*sum abs dmpTauG-dmpEx`p)";
-  "(enlist`pJump)!enlist avg dmpDc[;1]>dmpDc[;0]");
+  "(enlist`pJump)!enlist avg dmpDc[;1]>dmpDc[;0]";
+  / ── Lab D1: which algo is cheaper? Student-t by augmentation, algos pooled
+  "dmpSl:.sim.slip[]; dmpSlA:`VWAP`TWAP`POV`IS; dmpSlG:dmpSlA?dmpSl`algo; `n`rawMean`rawSd!(count dmpSl;avg dmpSl`slipBps;dev dmpSl`slipBps)";
+  "\\t dmpD1c:.gb.chain[.sl.step[dmpSlG;dmpSl`slipBps;4;0.4];.sl.f;.sl.init[dmpSlG;dmpSl`slipBps;4];6000;10]";
+  "(enlist`nuAccept)!enlist ((last dmpD1c`states)`acc)%6000";
+  "dmpDD1:1000_dmpD1c`draws; .gb.summ[`mu0`tau`sigma`nu`VWAP`TWAP`POV`IS;dmpDD1]";
+  "dmpSlT:.sl.byAlgo[dmpSl;dmpSlA;dmpDD1]; dmpSlT";
+  "(enlist`pISbeatsVWAP)!enlist avg dmpDD1[;7]>dmpDD1[;4]";
+  / ── Lab D2: markouts by symbol, every conditional exact
+  "dmpMk:.sim.marks[]; dmpAg:.mark.agg dmpMk; count dmpMk";
+  "dmpH:0D00:00:01 0D00:00:10 0D00:01:00";
+  "\\t dmpD2c:{[h] a:select from dmpAg where horizon=h; `a`c!(a;.gb.chain[.mk.step[a`ybar;a`se];{(x`mu),(sqrt x`t2),x`th};`th`mu`t2!(a`ybar;avg a`ybar;1f);20000;1000])} each dmpH";
+  "raze {[h;r] update horizon:h from .gb.summ[`mu`tau;(2000_r[`c]`draws)[;0 1]]}'[dmpH;dmpD2c]";
+  "dmpSh2:raze {[r] D:2000_r[`c]`draws; T:D[;2+til count r`a]; update post:avg T, lo:.mc.qt[.05] each flip T, hi:.mc.qt[.95] each flip T from r`a} each dmpD2c; select sym,n,ybar,se,post,lo,hi from dmpSh2 where horizon=0D00:01:00";
+  "dmpAcfD2:{.mc.acf[(2000_x[`c]`draws)[;1];50]} each dmpD2c; ([] horizon:dmpH; lag1Tau:dmpAcfD2[;0]; lag10Tau:dmpAcfD2[;9]; essTau:{.gb.ess (2000_x[`c]`draws)[;1]} each dmpD2c)";
+  / ── Lab D3: fill probability by venue, C2's probit with venues pooled
+  "dmpVf:.sim.vfill[]; dmpVS:.vf.suff[dmpVf`X;1b]; `orders`fillRate`means!(count dmpVf`y;avg dmpVf`y;dmpVS`m)";
+  "\\t dmpD3c:.gb.chain[.vf.step[dmpVS;dmpVf`g;dmpVf`y;8];.vf.f;`a`b`a0`t2!(8#0f;3#0f;0f;1f);6000;1000]";
+  "dmpDD3:1000_dmpD3c`draws; .gb.summ[`alpha0`tau`ticks`logQueue`imbalance,dmpVf`V;dmpDD3]";
+  "dmpTch:.vf.touch[dmpVS;dmpDD3;8;2f]; dmpGi:group[dmpVf`g] til 8; dmpVT:([] venue:dmpVf`V; n:count each dmpGi; rawFill:avg each dmpVf[`y] dmpGi; rawTouch:{[i] avg dmpVf[`y] i where 0=dmpVf[`X][i;0]} each dmpGi; post:avg dmpTch; q05:.mc.qt[.05] each flip dmpTch; q95:.mc.qt[.95] each flip dmpTch; truth:.gb.ncdf (dmpVf`alpha)-0.7); dmpVT";
+  "dmpAcfD3:.mc.acf[;50] each flip dmpDD3[;0 1 2 3 5]; ([] param:`alpha0`tau`ticks`logQueue`alphaARCA; lag1:dmpAcfD3[;0]; lag10:dmpAcfD3[;9])";
+  / ── the same model, covariates left uncentred: what centring bought
+  "dmpVU:.vf.suff[dmpVf`X;0b]";
+  "\\t dmpD3u:.gb.chain[.vf.step[dmpVU;dmpVf`g;dmpVf`y;8];.vf.f;`a`b`a0`t2!(8#0f;3#0f;0f;1f);6000;1000]";
+  "dmpDD3u:1000_dmpD3u`draws; ([] param:`ticks`logQueue`imbalance`alphaARCA; truth:-0.45 -0.35 0.6 1.0; centredMean:avg dmpDD3[;2 3 4 5]; uncentredMean:avg dmpDD3u[;2 3 4 5]; essCentred:.gb.ess each flip dmpDD3[;2 3 4 5]; essUncentred:.gb.ess each flip dmpDD3u[;2 3 4 5]; lag1Uncentred:{first .mc.acf[x;1]} each flip dmpDD3u[;2 3 4 5])");
 
 gibbsDump:{[]
   file:hsym `$DMPDIR,"/gibbsData.txt";
@@ -157,6 +181,11 @@ chainDump:{[]
   w["c2_acf"; ([] lag:1+til 100; const:dmpAcfP 0; ticks:dmpAcfP 1; logQueue:dmpAcfP 2; imbalance:dmpAcfP 3)];
   / C3: the counts, and τ by Gibbs against the exact posterior
   w["c3_counts"; ([] minute:1+til count dmpNc; trades:dmpNc)];
-  w["c3_tau"; update gibbs:dmpTauG from dmpEx] };
+  w["c3_tau"; update gibbs:dmpTauG from dmpEx];
+  / D1–D3: the algo table, the shrunk markouts, the venue table
+  w["d1_algos"; dmpSlT];
+  w["d2_shrunk"; select horizonSec:`long$horizon%0D00:00:01, sym, n, ybar, se, post, lo, hi from dmpSh2];
+  w["d3_venues"; dmpVT];
+  w["d3_centring"; ([] param:`ticks`logQueue`imbalance`alphaARCA; essCentred:.gb.ess each flip dmpDD3[;2 3 4 5]; essUncentred:.gb.ess each flip dmpDD3u[;2 3 4 5])] };
 
 -1"dump → gibbsDump[]  writes ",DMPDIR,"/gibbsData.txt; then chainDump[] writes bench/*.csv";

@@ -297,8 +297,60 @@ def c3():
     return svg(990, 310, "Lab C3 measured. Left: 390 minutes of trade counts with the two posterior mean rates, 35.06 before and 41.08 after; the true change is at minute 231. Right: the posterior of the change minute from Gibbs, as bars, against the exact posterior as a line; both peak at 231 and differ by a total variation distance of 0.016.",
                [p.svg(), q.svg(), legend(700, 302, [("Gibbs", C0, "dot"), ("exact", C1, "")])])
 
+# ───────────────────────── D (interval rows) ─────────────────────────
+def rows(title, names, ns, raw, post, lo, hi, truth, xl, xt, xlab, xf, W=980, aria="", note=""):
+    k = len(names); top = 46; rh = 36; h = rh * k
+    p = Panel(190, top, 560, h, xl, (0, k), title, xt=xt, yt=[], xlab=xlab, xfmt=xf)
+    p.o = [o for o in p.o if 'text-anchor="end"' not in o]
+    for i in range(k):
+        y = k - i - .5
+        p.o.append(T(p.x - 12, p.sy(y) - 1, f"{names[i]}", 11.5, "var(--fg)", "end", extra='font-weight="600"'))
+        p.o.append(T(p.x - 12, p.sy(y) + 11, f"n {ns[i]:,}", 9.5, "var(--muted)", "end"))
+        yy = p.sy(y)
+        p.o.append(f'<line x1="{p.sx(lo[i]):.1f}" x2="{p.sx(hi[i]):.1f}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="var(--s0)" stroke-width="6" stroke-opacity=".28" stroke-linecap="round"><title>90% band {xf(lo[i])} to {xf(hi[i])}</title></line>')
+        if raw[i] == raw[i]:
+            a, b = sorted([p.sx(raw[i]), p.sx(post[i])])
+            p.o.append(f'<line x1="{a:.1f}" x2="{b:.1f}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2"/>')
+            p.dot(raw[i], y, REF, f"{names[i]}: raw {xf(raw[i])}", 4)
+        if truth is not None:
+            tx = p.sx(truth[i]); p.o.append(f'<line x1="{tx:.1f}" x2="{tx:.1f}" y1="{yy-9:.1f}" y2="{yy+9:.1f}" stroke="var(--sig)" stroke-width="2.2"><title>truth {xf(truth[i])}</title></line>')
+        p.dot(post[i], y, C0, f"{names[i]}: posterior {xf(post[i])} [{xf(lo[i])}, {xf(hi[i])}]", 5)
+    items = [("raw", REF, "dot"), ("posterior mean, 90% band", C0, "dot")] + ([("truth", C1, "")] if truth is not None else [])
+    H = top + h + 70
+    return p, H, items
+
+def d1():
+    t = rd("d1_algos.csv")
+    p, H, it = rows("Arrival slippage by algo, bps (+ = favourable)", list(t.algo), list(t.n), list(t.raw), list(t.post), list(t.q05), list(t.q95),
+                    [-3, -4, -6, -1], (-9, 1), [-8, -6, -4, -2, 0], "mean slipBps", lambda v: f"{v:.1f}")
+    for i, (a, pb) in enumerate(zip(t.algo, t.pBest)):
+        p.o.append(T(p.x + p.w + 16, p.sy(len(t) - i - .5) + 4, f"P(cheapest) {pb:.2f}", 11, "var(--fg)", "start"))
+    return svg(980, H, "Lab D1 measured. Raw and posterior mean arrival slippage for four algos with 400, 200, 60 and 10 parents. The 60-parent POV algo's raw minus 7.5 bps is pulled to minus 4.7; the 10-parent IS algo keeps a wide band and a 0.40 probability of being cheapest.",
+               [p.svg(), legend(190, H - 10, it)])
+
+def d2():
+    t = rd("d2_shrunk.csv"); t = t[t.horizonSec == 60].sort_values("n", ascending=False)
+    p, H, it = rows("One-minute markout by symbol, bps (+ = our way)", list(t.sym), list(t.n), list(t.ybar), list(t.post), list(t.lo), list(t.hi),
+                    None, (-12, 12), [-10, -5, 0, 5, 10], "markout, bps", lambda v: f"{v:.1f}")
+    return svg(980, H, "Lab D2 measured. One-minute markouts for twelve symbols, raw mean and shrunk posterior. Busy names barely move; F's raw 9.8 bps from 25 fills becomes 4.0, GME's minus 5.6 from 4 fills becomes minus 2.2.",
+               [p.svg(), legend(190, H - 10, it)])
+
+def d3():
+    t = rd("d3_venues.csv")
+    p, H, it = rows("P(fill) at the touch by venue, 7.4-lot queue, balanced book", list(t.venue), list(t.n), list(t.rawTouch), list(t.post), list(t.q05), list(t.q95),
+                    list(t.truth), (0, 1), [0, .25, .5, .75, 1], "probability of a fill within the minute", lambda v: f"{v:.0%}", W=980)
+    q = Panel(840, 46, 120, 36 * len(t), (0, 1400), (0, 4), "ESS of 5,000", xt=[0, 1400], yt=[], xfmt=lambda v: f"{v:,.0f}")
+    q.o = [o for o in q.o if 'text-anchor="end"' not in o]
+    for i, (nm, u, c) in enumerate([("ticks", 313, 745), ("queue", 102, 1356), ("imbal.", 1141, 1173), ("α ARCA", 91, 1004)]):
+        y = 4 - i - .5; yy = q.sy(y)
+        q.o.append(T(q.x - 6, yy + 4, nm, 10, "var(--fg)", "end"))
+        q.o.append(f'<rect x="{q.x}" y="{yy-9:.1f}" width="{q.sx(c)-q.x:.1f}" height="7" fill="var(--s0)"><title>{nm}: centred ESS {c}</title></rect>')
+        q.o.append(f'<rect x="{q.x}" y="{yy+1:.1f}" width="{q.sx(u)-q.x:.1f}" height="7" fill="var(--muted)"><title>{nm}: uncentred ESS {u}</title></rect>')
+    return svg(980, H, "Lab D3 measured. Posterior probability of a fill at the touch for eight venues, against the raw rate at the touch and the truth; thin venues with raw 0 and 1 are pulled to about 0.50 and 0.67. Right: centring the covariates raises the ESS of the queue coefficient from 102 to 1,356 and of ARCA's intercept from 91 to 1,004.",
+               [p.svg(), q.svg(), legend(190, H - 10, it + [("centred ESS", C0, ""), ("uncentred", REF, "")])])
+
 if __name__ == "__main__":
     os.makedirs("measured", exist_ok=True)
-    for nm, f in [("A1", a1), ("A2", a2), ("A3", a3), ("B1", b1), ("B2", b2), ("B3", b3), ("C1", c1), ("C2", c2), ("C3", c3)]:
+    for nm, f in [("A1", a1), ("A2", a2), ("A3", a3), ("B1", b1), ("B2", b2), ("B3", b3), ("C1", c1), ("C2", c2), ("C3", c3), ("D1", d1), ("D2", d2), ("D3", d3)]:
         open(f"measured/{nm}.svg", "w").write(f())
         print("wrote measured/" + nm + ".svg")
