@@ -4,15 +4,18 @@ Run from the repo root (any time; it loads the q files itself):
 
     python3 gibbs_check.py
 
-Three checks, each printed and appended to gibbsData.txt:
+Four checks, each printed and appended to gibbsData.txt. The script exits with status 1 if any fails.
   1. Exact: Lab A1's Gibbs sampler, transcribed into NumPy, fed the same normals q drew,
      must give the same chain to rounding.
   2. The draws: q's gamma, beta and truncated-normal generators against SciPy's distributions
      (Kolmogorov–Smirnov). These are the only new randomness in the chapter.
   3. Closed forms: Lab A2's Gibbs posterior against the exact t and inverse-gamma marginals,
      and Lab C3's posterior of the change minute against the exact sum over τ.
+  4. The two log targets written by hand inside Metropolis steps: B1/D1's log p(ν | λ) with its
+     Exponential(0.1) prior on ν − 2, and B3's collapsed log posterior — its Kalman likelihood and
+     its IG(2.5, 0.025) prior on σ² with the Jacobians — each against the same formula in Python.
 Needs: pykx numpy scipy."""
-import os, numpy as np, pykx as kx
+import os, sys, numpy as np, pykx as kx
 from scipy import stats
 
 kx.q('system"l models.q"; system"S 42"')
@@ -73,6 +76,37 @@ pg = np.bincount(tau - 1, minlength=T - 1)[: T - 1] / len(tau)
 tv = 0.5 * np.abs(pg - pe).sum()
 say(f"3 · C3 τ vs exact sum       total variation {tv:.3f}  {'PASS' if tv < 0.05 else 'FAIL'}")
 
+# 4 · the hand-written log targets, against the same formulas in Python
+from scipy.special import gammaln
+rng = np.random.default_rng(7)
+lam = rng.gamma(1.5, 1 / 1.5, 500)
+def lnu_py(lam, v):                           # log p(ν | λ) + log prior: Gamma(ν/2, rate ν/2) λ's, ν − 2 ~ Exp(0.1)
+    n, h = len(lam), v / 2
+    return n * (h * np.log(h) - gammaln(h)) + (h - 1) * np.log(lam).sum() - h * lam.sum() - 0.1 * (v - 2)
+lnu_q = kx.q('.tr.lnu')
+d = max(abs((lnu_q(lam, a).py() - lnu_q(lam, b).py()) - (lnu_py(lam, a) - lnu_py(lam, b))) for a, b in ((3.0, 8.0), (2.5, 20.0), (4.0, 4.5)))
+say(f"4 · B1/D1 log p(ν | λ), differences across ν: max |q − Python| = {d:.1e}  {'PASS' if d < 1e-6 else 'FAIL'}")
+o = rng.normal(-1.0, 2.0, 300); R = rng.uniform(0.2, 5.0, 300)
+def kll_py(mu, phi, s2, o, R):                # Kalman filter: log likelihood with h integrated out
+    a_, P_, ll = mu, s2 / (1 - phi * phi), 0.0
+    m_, C_ = mu, s2 / (1 - phi * phi)
+    for ot, Rt in zip(o, R):
+        a_ = mu + phi * (m_ - mu); P_ = phi * phi * C_ + s2; F_ = P_ + Rt; e_ = ot - a_
+        ll += -0.5 * (np.log(F_) + e_ * e_ / F_); K_ = P_ / F_; m_ = a_ + K_ * e_; C_ = P_ * (1 - K_)
+    return ll
+def lp_py(th):                                # + log(1 − φ²): Jacobian of φ = tanh u;  IG(2.5, 0.025) on σ²: −3.5 log σ² − 0.025/σ²;
+    mu, phi, s2 = th[0], np.tanh(th[1]), np.exp(2 * th[2])          # + log σ²: Jacobian of σ² = e^(2w), up to a constant
+    return kll_py(mu, phi, s2, o, R) + np.log(1 - phi * phi) - mu * mu / 200 - 3.5 * np.log(s2) - 0.025 / s2 + np.log(s2)
+lp_q = kx.q('.ksc.lp'); kll_q = kx.q('.ksc.kll')
+dk = abs(kll_q(0.1, 0.95, 0.04, o, R).py() - kll_py(0.1, 0.95, 0.04, o, R))
+ths = [np.array(t) for t in ((0.1, np.arctanh(0.95), np.log(0.2)), (-0.5, np.arctanh(0.8), np.log(0.5)), (0.3, np.arctanh(0.99), np.log(0.05)))]
+dl = max(abs((lp_q(o, R, a).py() - lp_q(o, R, b).py()) - (lp_py(a) - lp_py(b))) for a, b in zip(ths, ths[1:] + ths[:1]))
+say(f"4 · B3 Kalman log likelihood:           |q − Python| = {dk:.1e}  {'PASS' if dk < 1e-8 else 'FAIL'}")
+say(f"4 · B3 collapsed log posterior, differences: max |q − Python| = {dl:.1e}  {'PASS' if dl < 1e-8 else 'FAIL'}")
+
 with open("gibbsData.txt", "a") as f:
     f.write("\n" + "\n".join(out) + "\n")
 say("appended to gibbsData.txt")
+failed = sum("FAIL" in line for line in out)
+say("all checks passed" if not failed else f"{failed} check(s) FAILED")
+sys.exit(1 if failed else 0)

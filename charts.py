@@ -329,11 +329,29 @@ def d1():
                [p.svg(), legend(190, H - 10, it)])
 
 def d2():
-    t = rd("d2_shrunk.csv"); t = t[t.horizonSec == 60].sort_values("n", ascending=False)
-    p, H, it = rows("One-minute markout by symbol, bps (+ = our way)", list(t.sym), list(t.n), list(t.ybar), list(t.post), list(t.lo), list(t.hi),
-                    None, (-12, 12), [-10, -5, 0, 5, 10], "markout, bps", lambda v: f"{v:.1f}")
-    return svg(980, H, "Lab D2 measured. One-minute markouts for twelve symbols, raw mean and shrunk posterior. Busy names barely move; F's raw 9.8 bps from 25 fills becomes 4.0, GME's minus 5.6 from 4 fills becomes minus 2.2.",
-               [p.svg(), legend(190, H - 10, it)])
+    t = rd("d2_shrunk.csv"); order = list(t[t.horizonSec == 60].sort_values("n", ascending=False).sym)
+    ns = dict(zip(t[t.horizonSec == 60].sym, t[t.horizonSec == 60].n))
+    k = len(order); top = 50; rh = 30; h = rh * k; o = []
+    for i, s_ in enumerate(order):
+        y = top + (i + .5) * rh
+        o.append(T(118, y - 1, s_, 11.5, "var(--fg)", "end", extra='font-weight="600"'))
+        o.append(T(118, y + 11, f"n {ns[s_]:,}", 9.5, "var(--muted)", "end"))
+    for c, (hs, xl, xt, nm) in enumerate([(1, (-1.5, 2.5), [-1, 0, 1, 2], "1 second"), (10, (-4, 5), [-4, 0, 4], "10 seconds"), (60, (-12, 12), [-10, 0, 10], "1 minute")]):
+        u = t[t.horizonSec == hs].set_index("sym").loc[order]
+        p = Panel(140 + c * 285, top, 245, h, xl, (0, k), f"Markout at {nm}, bps", xt=xt, yt=[], xfmt=lambda v: f"{v:g}")
+        p.o = [x for x in p.o if 'text-anchor="end"' not in x]
+        p.vline(0, "var(--line)", "", "")
+        for i, (s_, w) in enumerate(u.iterrows()):
+            yv = k - i - .5; yy = p.sy(yv)
+            p.o.append(f'<line x1="{p.sx(w.lo):.1f}" x2="{p.sx(w.hi):.1f}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="var(--s0)" stroke-width="6" stroke-opacity=".28" stroke-linecap="round"><title>{s_}, {nm}: 90% band {w.lo:.2f} to {w.hi:.2f}</title></line>')
+            a_, b_ = sorted([p.sx(w.ybar), p.sx(w.post)])
+            p.o.append(f'<line x1="{a_:.1f}" x2="{b_:.1f}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 2"/>')
+            p.dot(w.ybar, yv, REF, f"{s_}, {nm}: raw {w.ybar:.2f} (se {w.se:.2f})", 3.5)
+            p.dot(w.post, yv, C0, f"{s_}, {nm}: posterior {w.post:.2f} [{w.lo:.2f}, {w.hi:.2f}]", 4.5)
+        o.append(p.svg())
+    H = top + h + 60
+    return svg(980, H, "Lab D2 measured. Markouts for twelve symbols at one second, ten seconds and one minute: raw mean and shrunk posterior with a 90 percent band. Shrinkage grows with the horizon as the noise grows; busy names barely move at any horizon, thin ones such as F, SIRI and GME are pulled towards the pool, most at one minute.",
+               o + [legend(140, H - 10, [("raw", REF, "dot"), ("posterior mean, 90% band", C0, "dot")])])
 
 def d3():
     t = rd("d3_venues.csv")
@@ -341,12 +359,13 @@ def d3():
                     list(t.truth), (0, 1), [0, .25, .5, .75, 1], "probability of a fill within the minute", lambda v: f"{v:.0%}", W=980)
     q = Panel(840, 46, 120, 36 * len(t), (0, 1400), (0, 4), "ESS of 5,000", xt=[0, 1400], yt=[], xfmt=lambda v: f"{v:,.0f}")
     q.o = [o for o in q.o if 'text-anchor="end"' not in o]
-    for i, (nm, u, c) in enumerate([("ticks", 313, 745), ("queue", 102, 1356), ("imbal.", 1141, 1173), ("α ARCA", 91, 1004)]):
+    ce = rd("d3_centring.csv"); lab = {"ticks": "ticks", "logQueue": "queue", "imbalance": "imbal.", "alphaARCA": "α ARCA"}
+    for i, (nm, u, c) in enumerate(zip([lab[x] for x in ce.param], ce.essUncentred.round().astype(int), ce.essCentred.round().astype(int))):
         y = 4 - i - .5; yy = q.sy(y)
         q.o.append(T(q.x - 6, yy + 4, nm, 10, "var(--fg)", "end"))
         q.o.append(f'<rect x="{q.x}" y="{yy-9:.1f}" width="{q.sx(c)-q.x:.1f}" height="7" fill="var(--s0)"><title>{nm}: centred ESS {c}</title></rect>')
         q.o.append(f'<rect x="{q.x}" y="{yy+1:.1f}" width="{q.sx(u)-q.x:.1f}" height="7" fill="var(--muted)"><title>{nm}: uncentred ESS {u}</title></rect>')
-    return svg(980, H, "Lab D3 measured. Posterior probability of a fill at the touch for eight venues, against the raw rate at the touch and the truth; thin venues with raw 0 and 1 are pulled to about 0.50 and 0.67. Right: centring the covariates raises the ESS of the queue coefficient from 102 to 1,356 and of ARCA's intercept from 91 to 1,004.",
+    return svg(980, H, "Lab D3 measured. Posterior probability of a fill at the touch for eight venues, against the raw rate at the touch and the truth; thin venues with raw 0 and 1 are pulled to about 0.50 and 0.67. Right: centring the covariates raises the ESS of the queue coefficient from 133 to 1,356 and of ARCA's level from 121 to 1,004.",
                [p.svg(), q.svg(), legend(190, H - 10, it + [("centred ESS", C0, ""), ("uncentred", REF, "")])])
 
 if __name__ == "__main__":

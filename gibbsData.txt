@@ -540,3 +540,21 @@ alphaARCA 1     -0.7904215  0.8155685     1004.224   121.468      0.9225993
 3 · A2 μ vs t              mean 0.000511511 vs 0.000513656; KS p = 0.157  PASS
 3 · A2 σ² vs inverse gamma mean 0.000103136 vs 0.00010316; KS p = 0.168  PASS
 3 · C3 τ vs exact sum       total variation 0.022  PASS
+
+── gibbs_check.py: q against Python ──
+1 · exact, Lab A1 at rho 0.95, 5,000 sweeps: max |q − NumPy| = 0.00e+00  PASS
+2 · gamma(0.3)           KS p = 0.987  PASS
+2 · gamma(2.5)           KS p = 0.648  PASS
+2 · gamma(40.0)          KS p = 0.885  PASS
+2 · beta(2,5)            KS p = 0.122  PASS
+2 · N(0,1) cut at 0      KS p = 0.722  PASS
+2 · N(-3,1) cut at 0     KS p = 0.579  PASS
+2 · N(-8,1) cut at 0     KS p = 0.200  PASS
+2 · N(1,1) cut above 0   KS p = 0.505  PASS
+2 · ncdf on [-4, 4]: max error 7.4e-08  PASS
+3 · A2 μ vs t              mean 0.000511511 vs 0.000513656; KS p = 0.157  PASS
+3 · A2 σ² vs inverse gamma mean 0.000103136 vs 0.00010316; KS p = 0.168  PASS
+3 · C3 τ vs exact sum       total variation 0.022  PASS
+4 · B1/D1 log p(ν | λ), differences across ν: max |q − Python| = 2.5e-07  PASS
+4 · B3 Kalman log likelihood:           |q − Python| = 0.0e+00  PASS
+4 · B3 collapsed log posterior, differences: max |q − Python| = 5.7e-14  PASS
