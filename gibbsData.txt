@@ -1,0 +1,408 @@
+q).z.P
+2026.12.06D09:43:31.113309000
+
+q)(.z.K;.z.k;.z.o)
+5f
+2026.10.23
+`m64
+
+q)system"S 42"
+
+q)([] family:`gamma0.3`gamma2.5`gamma750`beta2_5; mean:(avg .gb.gam[200000;0.3];avg .gb.gam[200000;2.5];avg .gb.gam[200000;750];avg .gb.beta[200000;2;5]); exact:0.3 2.5 750,2%7)
+family   mean      exact    
+----------------------------
+gamma0.3 0.3010178 0.3      
+gamma2.5 2.503046  2.5      
+gamma750 749.9453  750      
+beta2_5  0.2860039 0.2857143
+
+q)dmpTn:{[m;lo] x:.gb.tnl[200000#m;200000#lo]; `m`lo`mean`min!(m;lo;avg x;min x)}'[0 1 -3 -8f;0 0 0 0f]; dmpTn
+m  lo mean      min         
+----------------------------
+0  0  0.7970859 6.034549e-06
+1  0  1.285445  4.463608e-06
+-3 0  0.2830708 3.285795e-07
+-8 0  0.1215992 6.302943e-08
+
+q)`exactTnMean_m0`exactTnMean_m1`exactTnMean_m3`exactTnMean_m8!0.7978846 1.2876 0.2831 0.1214
+exactTnMean_m0| 0.7978846
+exactTnMean_m1| 1.2876
+exactTnMean_m3| 0.2831
+exactTnMean_m8| 0.1214
+
+q)`ncdfAt0`ncdfAt1.96`ncdfAtMinus3!.gb.ncdf 0 1.96 -3f
+ncdfAt0     | 0.5
+ncdfAt1.96  | 0.9750022
+ncdfAtMinus3| 0.001349967
+
+q)dmpRho:0 0.5 0.9 0.99
+
+q)\t dmpBv:{.bv.gibbs[x;0 0f;20000]} each dmpRho
+39
+
+q)dmpA1:([] rho:dmpRho; meanX:{avg x[;0]} each dmpBv; sdX:{dev x[;0]} each dmpBv; corXY:{x[;0] cor x[;1]} each dmpBv; lag1X:{first .mc.acf[x[;0];1]} each dmpBv; lag1Theory:dmpRho*dmpRho; essX:{.gb.ess x[;0]} each dmpBv; essTheory:20000*(1-dmpRho*dmpRho)%1+dmpRho*dmpRho; essBlock:{.gb.ess (.bv.exact[x;20000])[;0]} each dmpRho); dmpA1
+rho  meanX        sdX       corXY       lag1X       lag1Theory essX     essTheory essBlock
+------------------------------------------------------------------------------------------
+0    -0.006964166 1.002124  0.006902932 0.001055868 0          19894.75 20000     19226.29
+0.5  0.0008558599 0.9958381 0.4919434   0.2538551   0.25       12103.07 12000     20000   
+0.9  0.001101749  1.000421  0.9014311   0.8102704   0.81       1911.868 2099.448  20000   
+0.99 -0.01665221  0.9190484 0.9880754   0.9765196   0.9801     238.4784 200.9999  19884.12
+
+q)dmpFar:{.bv.gibbs[x;0 10f;200]} each 0.9 0.99; `rho90_x_after10`rho99_x_after10`rho99_x_after100!(dmpFar[0;9;0];dmpFar[1;9;0];dmpFar[1;99;0])
+rho90_x_after10 | 1.247192
+rho99_x_after10 | 8.646133
+rho99_x_after100| 1.770175
+
+q)dmpZ:(1000;2)#.mc.nrm 2000; (.bv.gibbsz[0.9;0 0f;dmpZ])~.bv.gibbsz[0.9;0 0f;dmpZ]
+1b
+
+q)dmpR:.sim.norm[2500;0.0004;0.01]
+
+q)dmpNs:.nm.step dmpR
+
+q)dmpNr:dmpTime {.gb.chain[dmpNs;{x`mu`s2};`mu`s2!(0f;0.0004);20000;1000]}; dmpN:dmpNr 0; `seconds`sweeps!(dmpNr 1;20000)
+seconds| 0.100313
+sweeps | 20000
+
+q)dmpD2:1000_dmpN`draws; .gb.summ[`mu`sigma2;dmpD2]
+param  mean         sd           q025          q50          q975         ess  
+------------------------------------------------------------------------------
+mu     9.160662e-05 0.0002021442 -0.0003109461 9.373328e-05 0.0004832824 19000
+sigma2 0.0001025347 2.915245e-06 9.702538e-05  0.0001024824 0.0001083341 19000
+
+q).nm.closed dmpR
+muMean| 9.143013e-05
+muSd  | 0.000202506
+s2Mean| 0.0001025217
+s2Sd  | 2.902654e-06
+
+q)`muMean`muSd`s2Mean`s2Sd!(avg dmpD2[;0];dev dmpD2[;0];avg dmpD2[;1];dev dmpD2[;1])
+muMean| 9.160662e-05
+muSd  | 0.0002021442
+s2Mean| 0.0001025347
+s2Sd  | 2.915245e-06
+
+q)dmpAcf2:.mc.acf[;50] each flip dmpD2; `lag1`lag2`lag5!/:dmpAcf2[;0 1 4]
+lag1         lag2         lag5        
+--------------------------------------
+-0.006664122 -0.005072551 -0.001667685
+-0.001187461 0.01194667   -0.0117106  
+
+q)dmpStarts:(-0.01 1e-6;0.01 1e-6;-0.01 0.01;0.01 0.01)
+
+q)\t dmpChs:{(.gb.chain[dmpNs;{x`mu`s2};`mu`s2!x;5000;1000])`draws} each dmpStarts
+99
+
+q){x[0]} each dmpChs
+8.70512e-05   0.000106139 
+8.887181e-05  0.0001056972
+-0.0009360126 0.0001051082
+-0.000405069  0.0001020768
+
+q)dmpRhat2:{[n] `n`rhatMu`rhatS2`splitRhatMu!(n;.mc.rhat {[n;c](n#c)[;0]}[n] each dmpChs;.mc.rhat {[n;c](n#c)[;1]}[n] each dmpChs;.mc.rhatSplit {[n;c](n#c)[;0]}[n] each dmpChs)} each 10 20 50 100 500 5000; dmpRhat2
+n    rhatMu    rhatS2    splitRhatMu
+------------------------------------
+10   1.015677  0.9752377 0.9789117  
+20   0.9877284 0.9938396 0.9960275  
+50   0.9938286 0.9950995 0.9968748  
+100  1.007199  0.9954857 1.002545   
+500  1.000145  0.9997777 0.9993946  
+5000 0.9999897 0.999974  1.000085   
+
+q)dmpPostN:{[r;th] z:(r-th 0)%exp th 1; (neg (count r)*th 1)-.5*z wsum z}
+
+q)dmpMh:dmpTime {.mc.mwg[.mc.rwm[dmpPostN dmpR;0.0005 0.035];(0f;log 0.02);20000]}
+
+q)dmpMhD:{(x 0;exp 2*x 1)} each 1000_(dmpMh 0)`th; `sampler`seconds`essMu`essS2`essMuPerSec!/:((`gibbs;dmpNr 1;.gb.ess dmpD2[;0];.gb.ess dmpD2[;1];(.gb.ess dmpD2[;0])%dmpNr 1);(`chapterOneMH;dmpMh 1;.gb.ess dmpMhD[;0];.gb.ess dmpMhD[;1];(.gb.ess dmpMhD[;0])%dmpMh 1))
+sampler      seconds  essMu    essS2   essMuPerSec
+--------------------------------------------------
+gibbs        0.100313 19000    19000   189407.2   
+chapterOneMH 0.106524 4420.146 4606.11 41494.37   
+
+q)dmpRegOne:{[r] d:.sim.reg[1000;r;0.0002 0.8 0.4;0.01]; S:.reg.suff[d`X;d`y]; s0:`b`s2!(0 0 0f;0.0001); f:{(x`b),x`s2}; cs:dmpTime {[S;s0;f;x] .gb.chain[.reg.site S;f;s0;5000;1000]}[S;s0;f]; cb:dmpTime {[S;s0;f;x] .gb.chain[.reg.block S;f;s0;5000;1000]}[S;s0;f]; Ds:500_(cs 0)`draws; Db:500_(cb 0)`draws; `rho`postCorB1B2`lag1Site`lag1Block`essSite`essBlock`msSite`msBlock!(r;Db[;1] cor Db[;2];first .mc.acf[Ds[;1];1];first .mc.acf[Db[;1];1];.gb.ess Ds[;1];.gb.ess Db[;1];1000*cs 1;1000*cb 1)}
+
+q)\t dmpA3:dmpRegOne each 0 0.5 0.9 0.95 0.99
+366
+
+q)dmpA3
+rho  postCorB1B2 lag1Site   lag1Block    essSite  essBlock msSite msBlock
+-------------------------------------------------------------------------
+0    0.04818986  0.02713488 0.003103928  4268.357 4472.237 48.819 24.82  
+0.5  -0.5255389  0.2852864  -0.01398336  2218.744 4500     43.327 24.485 
+0.9  -0.9065054  0.8291044  0.03785355   292.4785 3987.417 43.191 23.643 
+0.95 -0.9528061  0.8998135  -0.006452273 202.6091 4500     43.595 24.639 
+0.99 -0.9900877  0.976668   0.02621106   70.69671 4275.851 43.238 24.429 
+
+q)dmpD3:.sim.reg[1000;0.95;0.0002 0.8 0.4;0.01]; dmpS3:.reg.suff[dmpD3`X;dmpD3`y]; dmpS3`bhat
+0.0005636119 0.7812227 0.358329
+
+q)dmpC3s:.gb.chain[.reg.site dmpS3;{(x`b),x`s2};`b`s2!(0 0 0f;0.0001);20000;1000]; .gb.summ[`alpha`b1`b2`s2;1000_dmpC3s`draws]
+param mean         sd           q025          q50          q975         ess     
+--------------------------------------------------------------------------------
+alpha 0.0005597546 0.0002981984 -2.965418e-05 0.0005598359 0.001137009  18388.56
+b1    0.7834242    0.09439115   0.5969346     0.7836152    0.9696222    1064.751
+b2    0.3558483    0.09619714   0.1655495     0.355191     0.5468094    1057.176
+s2    9.037685e-05 4.059703e-06 8.27022e-05   9.025417e-05 9.862602e-05 18749.13
+
+q)dmpC3b:.gb.chain[.reg.block dmpS3;{(x`b),x`s2};`b`s2!(0 0 0f;0.0001);20000;1000]; .gb.summ[`alpha`b1`b2`s2;1000_dmpC3b`draws]
+param mean         sd           q025          q50          q975         ess     
+--------------------------------------------------------------------------------
+alpha 0.0005652785 0.0002994259 -1.543643e-05 0.0005649061 0.001148841  18642.97
+b1    0.7804589    0.09365314   0.596539      0.7808082    0.9642095    19000   
+b2    0.3586868    0.09570098   0.170414      0.3582727    0.546822     18999.58
+s2    9.03896e-05  4.035222e-06 8.273881e-05  9.030849e-05 9.848324e-05 19000   
+
+q)dmpPathS:(.gb.chain[.reg.site dmpS3;{x`b};`b`s2!(0 0 0f;0.0001);200;200])`draws; dmpPathB:(.gb.chain[.reg.block dmpS3;{x`b};`b`s2!(0 0 0f;0.0001);200;200])`draws; `siteAfter10`siteAfter200`blockAfter1!(dmpPathS[9;1 2];dmpPathS[199;1 2];dmpPathB[0;1 2])
+siteAfter10 | 1.046105  0.111107 
+siteAfter200| 0.7077646 0.4232456
+blockAfter1 | 0.7979439 0.3747103
+
+q)dmpCt:.sim.capmT[1000;0.0001;1.2;0.01;3]
+
+q)dmpOlsT:inv[flip[dmpCt`X] mmu dmpCt`X] mmu flip[dmpCt`X] mmu dmpCt`y; dmpEo:dmpCt[`y]-dmpCt[`X] mmu dmpOlsT; `alphaAnnOls`betaOls`betaSeOls!(252*dmpOlsT 0;dmpOlsT 1;sqrt ((dmpEo wsum dmpEo)%998)*(inv flip[dmpCt`X] mmu dmpCt`X)[1;1])
+alphaAnnOls| 0.05653422
+betaOls    | 1.247448
+betaSeOls  | 0.04867379
+
+q)dmpTs:.tr.step[dmpCt`X;dmpCt`y;0.4]
+
+q)\t dmpT1:.gb.chain[dmpTs;{(x`b),(sqrt x`s2),x`v};.tr.init[dmpCt`X;dmpCt`y];6000;10]
+612
+
+q)(enlist`nuAccept)!enlist ((last dmpT1`states)`acc)%6000
+nuAccept| 0.3733333
+
+q)dmpDt:1000_dmpT1`draws; .gb.summ[`alpha`beta`sigma`nu;dmpDt]
+param mean         sd           q025          q50          q975       ess     
+------------------------------------------------------------------------------
+alpha 0.0002936262 0.0003961389 -0.0004817879 0.0002895764 0.00108802 2588.946
+beta  1.234286     0.03488063   1.166938      1.23381      1.302816   2625.145
+sigma 0.01023743   0.0004360918 0.009400276   0.01023662   0.01108794 261.5427
+nu    2.926687     0.302771     2.424806      2.899181     3.562117   139.5557
+
+q)`alphaAnnPost`alphaAnnQ05`alphaAnnQ95`pAlphaPositive!(252*avg dmpDt[;0];252*.mc.qt[.05] dmpDt[;0];252*.mc.qt[.95] dmpDt[;0];avg 0<dmpDt[;0])
+alphaAnnPost  | 0.07399379
+alphaAnnQ05   | -0.08618076
+alphaAnnQ95   | 0.2385291
+pAlphaPositive| 0.7758
+
+q)dmpLam:avg 100_(dmpT1`states)@\:`lam; dmpEt:dmpCt[`y]-dmpCt[`X] mmu avg dmpDt[;0 1]
+
+q)5#`absE xdesc ([] day:til 1000; eBps:1e4*dmpEt; absE:abs dmpEt; lam:dmpLam)
+day eBps      absE       lam       
+-----------------------------------
+306 -1428.324 0.1428324  0.02101087
+195 -1232.187 0.1232187  0.02603447
+48  925.0776  0.09250776 0.04582855
+730 -790.4935 0.07904935 0.06389334
+88  -780.868  0.0780868  0.06588859
+
+q)`lamMeanAll`lamMedian`lamQ01!(avg dmpLam;med dmpLam;.mc.qt[.01] dmpLam)
+lamMeanAll| 1.001513
+lamMedian | 1.110273
+lamQ01    | 0.09355301
+
+q)dmpAcfT:.mc.acf[;100] each flip dmpDt; `lag1`lag10!/:dmpAcfT[;0 9]
+lag1      lag10      
+---------------------
+0.3120962 -0.01897541
+0.3106604 -0.01568411
+0.7297319 0.3253849  
+0.9471511 0.6017059  
+
+q)dmpSv:.sim.sv[1500;0f;0.97;0.2]; dmpY:dmpSv`y; `T`sdY`truthLastSigma!(count dmpY;dev dmpY;exp .5*last dmpSv`h)
+T             | 1500
+sdY           | 1.039787
+truthLastSigma| 1.135348
+
+q)dmpIx:.svm.ix 1500; dmpYs:.ksc.ys dmpY
+
+q)dmpB2r:dmpTime {.gb.chain[.svm.siteStep[dmpY;dmpIx];{x`mu`phi`s2};.svm.init dmpY;20000;10]}; dmpB2:dmpB2r 0; `seconds`sweeps`hAccept!(dmpB2r 1;20000;avg 500_(dmpB2`states)@\:`hacc)
+seconds| 1.340101
+sweeps | 20000
+hAccept| 0.9630316
+
+q)dmpD8:{(x 0;x 1;sqrt x 2)} each 5000_dmpB2`draws; .gb.summ[`mu`phi`sigma;dmpD8]
+param mean       sd         q025      q50        q975      ess     
+-------------------------------------------------------------------
+mu    -0.1643254 0.1500367  -0.464807 -0.1639393 0.1308906 1991.884
+phi   0.9634273  0.01213771 0.936968  0.964267   0.9842233 86.76767
+sigma 0.1832593  0.02864235 0.127621  0.1833356  0.2396861 46.68403
+
+q)dmpB3r:dmpTime {.gb.chain[.ksc.bstep dmpYs;{x`mu`phi`s2};.svm.init dmpY;5000;5]}; dmpB3:dmpB3r 0; `seconds`sweeps!(dmpB3r 1;5000)
+seconds| 11.7843
+sweeps | 5000
+
+q)dmpD9:{(x 0;x 1;sqrt x 2)} each 1000_dmpB3`draws; .gb.summ[`mu`phi`sigma;dmpD9]
+param mean       sd         q025       q50        q975      ess     
+--------------------------------------------------------------------
+mu    -0.1802479 0.1493216  -0.4741244 -0.1794052 0.116191  2790.081
+phi   0.9621278  0.01272102 0.9336203  0.9637668  0.9826352 65.86089
+sigma 0.1900623  0.03034437 0.1445354  0.1857684  0.2546949 40.99694
+
+q)dmpB3cr:dmpTime {.gb.chain[.ksc.cstep[dmpYs;0.4 0.25 0.25];{x`mu`phi`s2};.ksc.cinit dmpY;5000;5]}; dmpB3c:dmpB3cr 0; `seconds`sweeps`accept!(dmpB3cr 1;5000;((last dmpB3c`states)`acc)%5000)
+seconds| 33.47549
+sweeps | 5000
+accept | 0.3882 0.4468 0.3354
+
+q)dmpD10:{(x 0;x 1;sqrt x 2)} each 1000_dmpB3c`draws; .gb.summ[`mu`phi`sigma;dmpD10]
+param mean       sd         q025       q50        q975      ess     
+--------------------------------------------------------------------
+mu    -0.1760165 0.1740764  -0.4793698 -0.1696416 0.1501392 538.4847
+phi   0.9647275  0.01261023 0.9330091  0.9660311  0.9857898 99.60829
+sigma 0.1816899  0.03047974 0.1282666  0.1791122  0.2524619 94.13641
+
+q)dmpSvRow:{[nm;D;sec;sw] k:count D; e:.gb.ess each flip D; `sampler`sweepsKept`seconds`essMuPer1k`essPhiPer1k`essSigmaPer1k`essSigmaPerSec!(nm;k;sec),(1000*e%k),(e 2)%sec*k%sw}
+
+q)dmpSvT:(dmpSvRow[`singleSite;dmpD8;dmpB2r 1;20000];dmpSvRow[`kscBlock;dmpD9;dmpB3r 1;5000];dmpSvRow[`kscCollapsed;dmpD10;dmpB3cr 1;5000]); dmpSvT
+sampler      sweepsKept seconds  essMuPer1k essPhiPer1k essSigmaPer1k essSigmaPerSec
+------------------------------------------------------------------------------------
+singleSite   15000      1.340101 132.7923   5.784511    3.112269      46.44827      
+kscBlock     4000       11.7843  697.5203   16.46522    10.24923      4.348681      
+kscCollapsed 4000       33.47549 134.6212   24.90207    23.5341       3.515125      
+
+q)dmpAcfSv:{.mc.acf[x[;2];200]} each (dmpD8;dmpD9;dmpD10); `lag1`lag10`lag50!/:dmpAcfSv[;0 9 49]
+lag1      lag10     lag50    
+-----------------------------
+0.9862287 0.9182896 0.7249025
+0.9864156 0.8653339 0.4181734
+0.9310407 0.6154484 0.1089413
+
+q)dmpHc:flip 200_(dmpB3c`states)@\:`h; dmpHs:flip 500_(dmpB2`states)@\:`h; `corPathMeans`maxAbsDiff!((avg each dmpHc) cor avg each dmpHs;max abs (avg each dmpHc)-avg each dmpHs)
+corPathMeans| 0.9973392
+maxAbsDiff  | 0.2095389
+
+q)dmpVar:.svm.var99 each 200_dmpB3c`states; `var99q05`q50`q95`atTrueLastH!(.mc.qt[.05 .5 .95] dmpVar),2.326*exp .5*last dmpSv`h
+var99q05   | 1.188518
+q50        | 1.74231
+q95        | 2.662126
+atTrueLastH| 2.640819
+
+q)dmpS:.sim.roll[5000;0.02;0.01]
+
+q)\t dmpG:.roll.gibbs[dmpS`p;1500]
+264
+
+q).gb.summ[`c`sigma_u;flip (300_dmpG`cs;sqrt 300_dmpG`s2s)]
+param   mean       sd           q025        q50        q975       ess     
+--------------------------------------------------------------------------
+c       0.02007652 0.0001065547 0.01987964  0.02007541 0.02029167 805.9732
+sigma_u 0.01008514 0.0001095069 0.009875228 0.01008563 0.01029909 35.90316
+
+q)(enlist`rollMoment)!enlist .roll.moment dmpS`p
+rollMoment| 0.01960981
+
+q)dmpPb:dmpG[`qs]%1500; `signsRightGibbs`signsRightTick!(avg (dmpPb>0.5)=dmpS[`q]>0;avg (0<{?[x=0f;1f;x]} `float$signum deltas dmpS`p)=dmpS[`q]>0)
+signsRightGibbs| 0.9902
+signsRightTick | 0.7442
+
+q)dmpS1:.sim.roll[1000;0.02;0.01]
+
+q)dmpGv:dmpTime {.roll.gibbs[dmpS1`p;600]}; dmpGs:dmpTime {.roll.gibbsSeq[dmpS1`p;600]}
+
+q)([] order:`oddEven`oneAtATime; seconds:(dmpGv 1;dmpGs 1); cMean:avg each (100_(dmpGv 0)`cs;100_(dmpGs 0)`cs); cSd:dev each (100_(dmpGv 0)`cs;100_(dmpGs 0)`cs); essC:.gb.ess each (100_(dmpGv 0)`cs;100_(dmpGs 0)`cs))
+order      seconds  cMean      cSd          essC    
+----------------------------------------------------
+oddEven    0.024896 0.01996265 0.0002467006 119.8666
+oneAtATime 6.228545 0.0199803  0.0002143508 500     
+
+q)dmpRollMix:{[c] s:.sim.roll[3000;c;0.01]; r:dmpTime {[s;x] .roll.gibbs[s`p;1000]}[s]; g:r 0; x:200_g`cs; `c`ratio`postMean`postSd`lag1`essPer1k`signsRight`seconds!(c;c%0.01;avg x;dev x;first .mc.acf[x;1];1000*(.gb.ess x)%count x;avg ((g[`qs]%1000)>0.5)=s[`q]>0;r 1)}
+
+q)\t dmpRm:dmpRollMix each 0.0025 0.005 0.01 0.02 0.04
+565
+
+q)dmpRm
+c      ratio postMean    postSd       lag1         essPer1k signsRight seconds 
+-------------------------------------------------------------------------------
+0.0025 0.25  0.003106852 0.0003152157 0.8552861    58.53564 0.6326667  0.114496
+0.005  0.5   0.004747416 0.0002523027 0.7085519    110.0366 0.7436667  0.116744
+0.01   1     0.009928934 0.0001584718 0.3923474    233.0166 0.8746667  0.112377
+0.02   2     0.01998249  0.000129761  0.04832275   911.8717 0.986      0.110974
+0.04   4     0.0395925   0.0001534965 -0.007159356 1000     0.982      0.109749
+
+q)dmpF:.sim.fills[4000]; dmpPS:.pb.suff dmpF`X; (enlist`fillRate)!enlist avg dmpF`y
+fillRate| 0.25075
+
+q)\t dmpPbc:.gb.chain[.pb.step[dmpPS;dmpF`y];{x`b};enlist[`b]!enlist 4#0f;6000;1000]
+1640
+
+q)dmpDp:1000_dmpPbc`draws; update truth:0.9 -0.45 -0.35 0.6 from .gb.summ[`const`ticks`logQueue`imbalance;dmpDp]
+param     mean       sd         q025       q50        q975       ess      truth
+-------------------------------------------------------------------------------
+const     0.9241545  0.08160264 0.7673453  0.9221338  1.090525   1144.774 0.9  
+ticks     -0.4679794 0.0165479  -0.5002765 -0.4680253 -0.4356146 628.3364 -0.45
+logQueue  -0.3352619 0.03595537 -0.4080827 -0.3347604 -0.2651618 1094.984 -0.35
+imbalance 0.608999   0.04426887 0.5236044  0.6094596  0.6964964  1192.693 0.6  
+
+q)dmpAcfP:.mc.acf[;100] each flip dmpDp; `lag1`lag10`lag50!/:dmpAcfP[;0 9 49]
+lag1      lag10       lag50       
+----------------------------------
+0.5843125 0.02904222  0.02677276  
+0.6953196 0.07181491  -0.005283336
+0.6114588 0.006481764 0.03905618  
+0.6152973 -0.01662349 -0.009052525
+
+q)dmpCv:.pb.curve[dmpDp;2f;0f]; dmpCurve:([] ticks:til 6; pMean:avg each dmpCv; q05:.mc.qt[.05] each dmpCv; q95:.mc.qt[.95] each dmpCv; truth:{.gb.ncdf (0.9 -0.45 -0.35 0.6) wsum (1f;x;2f;0f)} each `float$til 6); dmpCurve
+ticks pMean      q05        q95        truth     
+-------------------------------------------------
+0     0.6000367  0.5753649  0.6244533  0.5792597 
+1     0.4151708  0.3969538  0.4330608  0.4012937 
+2     0.2475847  0.2341808  0.2607597  0.2419636 
+3     0.1251311  0.1143076  0.1360019  0.125072  
+4     0.05297252 0.04527115 0.06102928 0.05479929
+5     0.01864086 0.01452411 0.02328853 0.02018215
+
+q)0!select n:count i, rawFillRate:avg y by ticks from ([] ticks:`long$dmpF[`X][;1]; y:dmpF`y)
+ticks n   rawFillRate
+---------------------
+0     694 0.5951009  
+1     648 0.412037   
+2     628 0.2659236  
+3     707 0.1287129  
+4     667 0.06296852 
+5     656 0.03506098 
+
+q)dmpNc:.sim.cp[390;231;35f;41f]; `minutes`trades`meanBefore`meanAfter!(count dmpNc;sum dmpNc;avg 231#dmpNc;avg 231_dmpNc)
+minutes   | 390
+trades    | 14621
+meanBefore| 35.00433
+meanAfter | 41.10063
+
+q)\t dmpCp:.gb.chain[.cp.step[dmpNc;1f;0.02];{`float$x`l1`l2`tau};`l1`l2`tau!(30f;30f;195);10000;1000]
+123
+
+q)dmpDc:1000_dmpCp`draws; .gb.summ[`lambda1`lambda2`tau;dmpDc]
+param   mean     sd        q025     q50      q975     ess     
+--------------------------------------------------------------
+lambda1 35.06224 0.3982019 34.29777 35.06076 35.84547 8286.502
+lambda2 41.07743 0.5199052 40.08042 41.06871 42.12215 8175.66 
+tau     232.4921 4.868852  226      231      243      7749.949
+
+q)dmpEx:.cp.exact[dmpNc;1f;0.02]; dmpTauG:@[(count dmpEx)#0f;(`long$dmpDc[;2])-1;+;1%count dmpDc]
+
+q)`modeGibbs`modeExact`pTau225to237Gibbs`pTau225to237Exact`tvDistance!(1+dmpTauG?max dmpTauG;dmpEx[`tau] dmpEx[`p]?max dmpEx`p;sum dmpTauG 224+til 13;sum dmpEx[`p] 224+til 13;.5*sum abs dmpTauG-dmpEx`p)
+modeGibbs        | 231
+modeExact        | 231
+pTau225to237Gibbs| 0.8472222
+pTau225to237Exact| 0.847266
+tvDistance       | 0.01575006
+
+q)(enlist`pJump)!enlist avg dmpDc[;1]>dmpDc[;0]
+pJump| 1
+
+
+
+── gibbs_check.py: q against Python ──
+1 · exact, Lab A1 at rho 0.95, 5,000 sweeps: max |q − NumPy| = 0.00e+00  PASS
+2 · gamma(0.3)           KS p = 0.987  PASS
+2 · gamma(2.5)           KS p = 0.648  PASS
+2 · gamma(40.0)          KS p = 0.885  PASS
+2 · beta(2,5)            KS p = 0.122  PASS
+2 · N(0,1) cut at 0      KS p = 0.722  PASS
+2 · N(-3,1) cut at 0     KS p = 0.579  PASS
+2 · N(-8,1) cut at 0     KS p = 0.200  PASS
+2 · N(1,1) cut above 0   KS p = 0.505  PASS
+2 · ncdf on [-4, 4]: max error 7.4e-08  PASS
+3 · A2 μ vs t              mean 0.000511511 vs 0.000513656; KS p = 0.157  PASS
+3 · A2 σ² vs inverse gamma mean 0.000103136 vs 0.00010316; KS p = 0.168  PASS
+3 · C3 τ vs exact sum       total variation 0.022  PASS
