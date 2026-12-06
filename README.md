@@ -51,4 +51,5 @@ cd ~/Code/mcmc-gibbs-sampling && python3 charts.py         # optional: redraw me
 ## Companions
 
 - [Chapter One: Metropolis–Hastings](https://rohanshiloh.github.io/mcmc-metropolis-hastings/)
+- [Chapter Three: Gradients](https://rohanshiloh.github.io/mcmc-gradients/)
 - [Anatomy of a Fill](https://rohanshiloh.github.io/exec-tca-stack/): the tick stack whose spread, fill and trade tables Labs C1–D3 read, and whose slippage, markouts and fill rates Labs D1–D3 put a band on
