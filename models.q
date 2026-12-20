@@ -135,6 +135,13 @@ if[not `gb in key `; system"l gibbs.q"];                                      / 
   t:.mc.sweep[m;`th`lp`acc!(s`th;m[`lp] s`th;s`acc);.mc.nrm 3;1-3?1f];
   th:t`th; mu:th 0; phi:.ksc.tanh th 1; s2:exp 2*th 2;
   `mu`phi`s2`h`hacc`th`acc!(mu;phi;s2;.ksc.ffbs[mu;phi;s2;o;R];1f;th;t`acc)}
+/ Kim, Shephard & Chib's correction for the mixture: weight each kept state by p(y | h) / p̃(y* | h), the true
+/ likelihood of the returns over the seven-normal one. Weighted averages over the kept states are then averages
+/ under the exact posterior. Constants, and the Jacobian of y → y*, are the same for every state and cancel.
+.ksc.lw:{[y;ys;h] lt:sum neg .5*h+(y*y)*exp neg h;                            / log N(y; 0, e^h), summed over days
+  la:sum {[d] log sum .ksc.q*(exp neg .5*(d-.ksc.m)*(d-.ksc.m)%.ksc.v)%sqrt .ksc.v} each ys-h;   / log mixture density of y* − h
+  lt-la}
+.ksc.reweight:{[y;ys;S] lw:.ksc.lw[y;ys] each S@\:`h; w:exp lw-max lw; w%sum w}     / normalised weights, one per kept state
 .ksc.cinit:{[y] s:.svm.init y; s,`th`acc!((s`mu;.5*log (1+s`phi)%1-s`phi;.5*log s`s2);3#0)}
 / tomorrow's one-day 99% VaR (in %) from one state: draw h_(T+1), then 2.326 e^(h/2)
 .svm.var99:{[s] h1:s[`mu]+(s[`phi]*last[s`h]-s`mu)+(sqrt s`s2)*first .mc.nrm 1; 2.326*exp .5*h1}

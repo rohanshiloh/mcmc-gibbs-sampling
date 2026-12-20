@@ -83,6 +83,10 @@ gibbsQueries:(
   "dmpAcfSv:{.mc.acf[x[;2];200]} each (dmpD8;dmpD9;dmpD10); `lag1`lag10`lag50!/:dmpAcfSv[;0 9 49]";
   "dmpHc:flip 200_(dmpB3c`states)@\\:`h; dmpHs:flip 500_(dmpB2`states)@\\:`h; `corPathMeans`maxAbsDiff!((avg each dmpHc) cor avg each dmpHs;max abs (avg each dmpHc)-avg each dmpHs)";
   "dmpVar:.svm.var99 each 200_dmpB3c`states; `var99q05`q50`q95`atTrueLastH!(.mc.qt[.05 .5 .95] dmpVar),2.326*exp .5*last dmpSv`h";
+  / ── Lab B3: Kim, Shephard & Chib's reweighting, which removes the mixture's approximation
+  "dmpRw:.ksc.reweight[dmpY;dmpYs;200_dmpB3c`states]; dmpPar:{(x`mu;x`phi;sqrt x`s2)} each 200_dmpB3c`states; `states`weightEss`maxWeight!(count dmpRw;1%dmpRw wsum dmpRw;max dmpRw)";
+  "([] param:`mu`phi`sigma; unweighted:avg dmpPar; reweighted:dmpRw wsum dmpPar; exactSingleSite:avg dmpD8; sdUnweighted:dev each flip dmpPar; sdReweighted:sqrt (dmpRw wsum dmpPar*dmpPar)-(dmpRw wsum dmpPar) xexp 2)";
+  "dmpVarW:`var99q05`q50`q95!{[w;x;p] i:iasc x; x i (sums w i) binr p}[dmpRw;dmpVar] each .05 .5 .95; dmpVarW";
   / ── Lab C1: Roll, properly
   "dmpS:.sim.roll[5000;0.02;0.01]";
   "\\t dmpG:.roll.gibbs[dmpS`p;1500]";
