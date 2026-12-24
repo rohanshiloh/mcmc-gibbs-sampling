@@ -136,8 +136,9 @@ if[not `gb in key `; system"l gibbs.q"];                                      / 
   th:t`th; mu:th 0; phi:.ksc.tanh th 1; s2:exp 2*th 2;
   `mu`phi`s2`h`hacc`th`acc!(mu;phi;s2;.ksc.ffbs[mu;phi;s2;o;R];1f;th;t`acc)}
 / Kim, Shephard & Chib's correction for the mixture: weight each kept state by p(y | h) / p̃(y* | h), the true
-/ likelihood of the returns over the seven-normal one. Weighted averages over the kept states are then averages
-/ under the exact posterior. Constants, and the Jacobian of y → y*, are the same for every state and cancel.
+/ likelihood of the returns over the seven-normal one. Weighted averages over the kept states then target the exact
+/ posterior: consistent as the number of states grows, not unbiased at a finite number, and with Monte Carlo error
+/ that the weights' effective size (1/Σw²) measures. Constants, and the Jacobian of y → y*, cancel.
 .ksc.lw:{[y;ys;h] lt:sum neg .5*h+(y*y)*exp neg h;                            / log N(y; 0, e^h), summed over days
   la:sum {[d] log sum .ksc.q*(exp neg .5*(d-.ksc.m)*(d-.ksc.m)%.ksc.v)%sqrt .ksc.v} each ys-h;   / log mixture density of y* − h
   lt-la}
